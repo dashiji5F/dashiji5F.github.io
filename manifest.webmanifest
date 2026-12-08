@@ -1,6 +1,6 @@
 {
   "name": "人資夥伴工作台",
-  "short_name": "人資夥伴",
+  "short_name": "人資工作台",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
