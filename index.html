@@ -167,6 +167,8 @@ textarea.fld{height:auto;min-height:96px;padding:12px 14px;line-height:1.7;resiz
 .lg .err{font-size:13.5px;color:#7A3412;background:#F8E9DF;border-radius:12px;padding:10px 14px;margin-bottom:14px;line-height:1.6}
 .lg .again{font-size:14.5px;color:#B4532A;font-weight:600}
 .loading{padding:120px 0;text-align:center;color:#A89A88;font-size:14px}
+button.busy{opacity:.6}
+button:disabled{cursor:default}
 </style>
 </head>
 <body>
@@ -174,6 +176,7 @@ textarea.fld{height:auto;min-height:96px;padding:12px 14px;line-height:1.7;resiz
 <div id="layer"></div>
 <script>
 'use strict';
+var APP_VER = '2026-12-08b';
 var API = 'https://script.google.com/macros/s/AKfycbzw44BBXqXZy4QphO0zI4epXk2Hnj_ENrFFTGj_9l5xqurSuQ8LtJV_wEBh6j4o9FZi/exec';
 // 只有在自己電腦上測試時才能換後台網址，正式網址上不行
 try { if ((location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && localStorage.getItem('testApi')) API = localStorage.getItem('testApi'); } catch (e) {}
@@ -253,8 +256,12 @@ function save(kind, data, title) {
   if (S.saving) return Promise.resolve(false);
   S.saving = true;
   document.querySelectorAll('#layer button, .bar button, .fin, .qbar button').forEach(function (b) { b.disabled = true; });
+  // 讓人看得出來已經按到了，正在存
+  var btn = S.lastBtn && document.body.contains(S.lastBtn) ? S.lastBtn : null, oldTxt = btn ? btn.textContent : '';
+  if (btn) { btn.classList.add('busy'); btn.textContent = btn.classList.contains('fin') ? '…' : '存起來中…'; }
   return api('save', { token: token(), kind: kind, data: data }).then(function (r) {
     S.saving = false;
+    if (btn) { btn.classList.remove('busy'); btn.textContent = oldTxt; }
     document.querySelectorAll('#layer button, .bar button, .fin, .qbar button').forEach(function (b) { b.disabled = false; });
     if (!r.ok) { if (r.relogin) { logoutLocal(); } toast(r.msg || '沒存成功，請再試一次。'); return false; }
     S.d.queue = r.queue; ls('cache', JSON.stringify(S.d));
@@ -816,9 +823,20 @@ function showSetPw(code) {
 }
 function logoutLocal() { ls('tok', null); ls('cache', null); S.d = null; S.page = null; S.tab = 'cal'; showLogin(); }
 
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b) S.lastBtn = b; }, true);
 /* ---------- 開始 ---------- */
 window.addEventListener('hashchange', function () { var m = location.hash.match(/reset=([0-9a-f]{20,})/); if (m) showSetPw(m[1]); });
+// 每次打開時檢查有沒有新版：手機和GitHub都會先用存著的舊版，這裡直接去拿最新的比對
+function checkNewVersion() {
+  if (location.hash) return;
+  fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+    var m = t.match(/var APP_VER = '([^']+)'/);
+    if (m && m[1] !== APP_VER && ls('triedVer') !== m[1]) { ls('triedVer', m[1]); location.replace(location.pathname + '?v=' + encodeURIComponent(m[1])); }
+  }).catch(function () {});
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) checkNewVersion(); });
 (function start() {
+  checkNewVersion();
   var m = location.hash.match(/reset=([0-9a-f]{20,})/);
   if (m) { showSetPw(m[1]); return; }
   if (!token()) { showLogin(); return; }
