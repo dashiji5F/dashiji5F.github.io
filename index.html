@@ -44,7 +44,7 @@ input,textarea{font:inherit;color:#3B2F25}
 .it{display:flex;gap:14px;padding:12px 22px;align-items:flex-start;width:100%;text-align:left}
 .it .dt{flex:none;width:44px;padding-top:2px}.it .dt b{display:block;font-size:15px;font-weight:600;line-height:1.2}.it .dt small{font-size:11px;color:#A89A88}
 .it .dt.s b{color:#7A3412}
-.it .n{flex:none;align-self:center;font-size:13px;color:#8A7B69;background:#F6F1E9;border-radius:999px;padding:3px 10px}.it .dt.n b{color:#D9CEBF}
+.it .n{flex:none;align-self:center;font-size:13px;color:#8A7B69;background:#F6F1E9;border-radius:999px;padding:3px 10px}.it .dt.n{align-self:auto;background:none;padding:2px 0 0;border-radius:0;font-size:inherit}.it .dt.n b{color:#D9CEBF}
 .it .c{flex:1;min-width:0}.it .t{font-size:16px;line-height:1.45}.it .m{font-size:12.5px;color:#A89A88;margin-top:3px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 /* 詳細頁 */
 .dh{padding:calc(env(safe-area-inset-top) + 34px) 22px 22px}
@@ -102,7 +102,23 @@ input,textarea{font:inherit;color:#3B2F25}
 .dy .es{flex:1;display:flex;flex-direction:column;gap:10px;padding-top:2px}
 .dy .e{text-align:left;font-size:15.5px;line-height:1.45}.dy .e small{display:block;font-size:12.5px;color:#A89A88}
 /* 行事曆 */
-.wk{display:flex;padding:0 12px 14px;touch-action:pan-y;user-select:none}
+.wkg{padding:0 12px 14px;touch-action:pan-y;user-select:none}
+.wk{display:flex}
+.wk.wkl{margin-bottom:2px}.wk.wkl span{flex:1;text-align:center;font-size:12px;color:#A89A88}.wk.wkl span.t{color:#B4532A;font-weight:600}
+.wkg.multi .wk+.wk{margin-top:4px}
+.wkg.mon b{width:34px;height:34px;line-height:34px;font-size:15.5px;margin-top:0}
+.wkg.mon i{margin-top:2px}
+.wk .out b{color:#C9BFB1}
+.spsel{position:absolute;right:22px;top:calc(env(safe-area-inset-top) + 44px);display:flex;gap:8px;align-items:center}
+.spbtn{font-size:14.5px;color:#3B2F25;padding:6px 2px;font-weight:600}
+.spbtn:after{content:"";display:inline-block;width:6px;height:6px;border-right:1.6px solid #8A7B69;border-bottom:1.6px solid #8A7B69;transform:rotate(45deg);margin:0 0 3px 7px}
+.hdhero{padding-top:calc(env(safe-area-inset-top) + 26px)}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:16px}
+.hero img{width:60px;height:60px;margin-bottom:4px}
+.hero h1{font-family:'Noto Serif TC','Noto Serif CJK TC','Songti TC','PMingLiU',serif;font-weight:900;font-size:20px;letter-spacing:.02em}
+.hero h1 em{font-style:normal;color:#B4532A}
+.spl button{display:block;width:100%;text-align:left;font-size:16px;padding:14px 4px;border-bottom:1px solid #F0EAE2}
+.spl button.on{color:#B4532A;font-weight:700}.spl button.on:after{content:"✓";float:right}
 .wk button{flex:1;text-align:center}
 .wk small{display:block;font-size:12px;color:#A89A88}
 .wk b{display:inline-block;width:36px;height:36px;line-height:36px;border-radius:50%;font-size:16.5px;font-weight:600;margin-top:4px}
@@ -176,7 +192,7 @@ button:disabled{cursor:default}
 <div id="layer"></div>
 <script>
 'use strict';
-var APP_VER = '2026-12-08c';
+var APP_VER = '2026-12-11a';
 var API = 'https://script.google.com/macros/s/AKfycbzw44BBXqXZy4QphO0zI4epXk2Hnj_ENrFFTGj_9l5xqurSuQ8LtJV_wEBh6j4o9FZi/exec';
 // 只有在自己電腦上測試時才能換後台網址，正式網址上不行
 try { if ((location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') && localStorage.getItem('testApi')) API = localStorage.getItem('testApi'); } catch (e) {}
@@ -388,18 +404,44 @@ function calItems(V, iso) {
   V.m.todos.forEach(function (t) { if (validIso(t.due) === iso) out.push({ k: 'todo', title: '待辦：' + t.t, done: t.done }); });
   return out;
 }
+var SPANS = [['1', '一週'], ['2', '兩週'], ['3', '三週'], ['m', '月']];
+function calSpan() { var v = ls('calSpan'); return (v === '2' || v === '3' || v === 'm') ? v : '1'; }
+function calRange() {
+  var sp = calSpan(), sel = cdate(calState()), start, n;
+  if (sp === 'm') {
+    var f = new Date(sel.getFullYear(), sel.getMonth(), 1), l = new Date(sel.getFullYear(), sel.getMonth() + 1, 0);
+    start = cmon(f); n = Math.round((cmon(l) - start) / 864e5 / 7) + 1;
+    return { sp: sp, start: start, weeks: n, month: sel.getMonth() };
+  }
+  n = +sp;
+  start = S.calStart ? cdate(S.calStart) : cmon(sel);
+  var end = cadd(start, n * 7);
+  if (sel < start || sel >= end) start = cmon(sel);
+  S.calStart = ciso(start);
+  return { sp: sp, start: start, weeks: n, month: -1 };
+}
 function calHtml(V) {
-  var sel = calState(), selD = cdate(sel), mon = cmon(selD), today = todayIso(), thisMon = ciso(cmon(new Date()));
-  var days = [];
-  for (var i = 0; i < 7; i++) days.push(cadd(mon, i));
-  var right = ciso(mon) !== thisMon ? '<div class="rt"><button class="pill clay" id="gotoday">回到今天</button></div>' : '';
+  var sel = calState(), selD = cdate(sel), today = todayIso(), R = calRange();
+  var endD = cadd(R.start, R.weeks * 7), td = cdate(today);
+  var inView = R.sp === 'm' ? (td.getFullYear() === selD.getFullYear() && td.getMonth() === R.month) : (td >= R.start && td < endD);
+  var spName = SPANS.filter(function (x) { return x[0] === R.sp; })[0][1];
+  var right = '<div class="spsel">' + (inView ? '' : '<button class="pill clay" id="gotoday">回到今天</button>') + '<button class="spbtn" id="spbtn">' + spName + '</button>' + '</div>';
   var u = updText();
   var h = '<div class="hd"><h1>' + (selD.getMonth() + 1) + '月</h1><div class="u' + (u.stale ? ' stale' : '') + '">' + esc(u.t) + '</div>' + right + '</div>';
-  h += '<div class="wk" id="wk">' + days.map(function (d) {
-    var iso = ciso(d), has = calItems(V, iso).length || calPplLines(V, iso).length || V.c.cal.holidays.some(function (x) { return x.date === iso; });
-    return '<button data-day="' + iso + '" class="' + (iso === today ? 'today ' : '') + (iso === sel ? 'sel' : '') + '"><small>' + WD[d.getDay()] + '</small><b>' + d.getDate() + '</b><i class="' + (has ? '' : 'no') + '"></i></button>';
-  }).join('') + '</div>';
-  if (!ls('seenSwipe')) h += '<div class="hint">← 左右滑可以換週 →</div>';
+  var lab = '<div class="wk wkl">' + [1, 2, 3, 4, 5, 6, 0].map(function (w) { return '<span class="' + (R.weeks === 1 && inView && w === td.getDay() ? 't' : '') + '">' + WD[w] + '</span>'; }).join('') + '</div>';
+  h += '<div class="wkg' + (R.weeks > 1 ? ' multi' : '') + (R.sp === 'm' ? ' mon' : '') + '" id="wk">' + lab;
+  for (var w = 0; w < R.weeks; w++) {
+    h += '<div class="wk">';
+    for (var i = 0; i < 7; i++) {
+      var d = cadd(R.start, w * 7 + i), iso = ciso(d);
+      var has = calItems(V, iso).length || calPplLines(V, iso).length || V.c.cal.holidays.some(function (x) { return x.date === iso; });
+      var out = R.sp === 'm' && d.getMonth() !== R.month;
+      h += '<button data-day="' + iso + '" class="' + (iso === today ? 'today ' : '') + (iso === sel ? 'sel ' : '') + (out ? 'out' : '') + '"><b>' + d.getDate() + '</b><i class="' + (has ? '' : 'no') + '"></i></button>';
+    }
+    h += '</div>';
+  }
+  h += '</div>';
+  if (!ls('seenSwipe')) h += '<div class="hint">← 左右滑可以換' + (R.sp === 'm' ? '月' : '週') + ' →</div>';
   var body = '<div class="cday">' + cmd(selD) + ' 週' + WD[selD.getDay()] + (sel === today ? '・<em>今天</em>' : '') + '</div>';
   V.c.cal.holidays.forEach(function (x) { if (x.date === sel) body += '<div class="hol">' + esc(x.name) + '</div>'; });
   var ppl = calPplLines(V, sel), its = calItems(V, sel);
@@ -508,7 +550,7 @@ function todoSheet(t) {
 /* ----- 作業項目 ----- */
 function itemsHtml(V) {
   var cats = V.c.cats || [], news = V.c.news || [];
-  var h = '<div class="hd"><h1>作業項目</h1><label class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A89A88" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="打幾個字就找得到" value="' + esc(S.q) + '"></label></div><div class="sheet" id="itbody">';
+  var h = '<div class="hd hdhero"><div class="hero"><img src="icon-180.png" alt=""><h1>人資夥伴<em>工作台</em></h1></div><label class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A89A88" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="打幾個字就找得到" value="' + esc(S.q) + '"></label></div><div class="sheet" id="itbody">';
   h += itemsBody(V) + '</div>';
   return h;
 }
@@ -695,7 +737,12 @@ function bind(V) {
   on('[data-back]', function () { back(); });
   // 行事曆
   on('[data-day]', function (b) { S.calDay = b.getAttribute('data-day'); S.keepScroll = true; render(); });
-  on('#gotoday', function () { S.calDay = todayIso(); render(); });
+  on('#gotoday', function () { S.calDay = todayIso(); S.calStart = ''; render(); });
+  on('#spbtn', function () {
+    var cur = calSpan();
+    layer(sheetHtml('行事曆要顯示多久', '', '<div class="spl">' + SPANS.map(function (x) { return '<button data-sp2="' + x[0] + '" class="' + (x[0] === cur ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>'));
+    document.querySelectorAll('[data-sp2]').forEach(function (b) { b.onclick = function () { setSpan(b.getAttribute('data-sp2')); }; });
+  });
   on('#caladd', function () { calSheet(V, null); });
   on('[data-myev]', function (b) { var id = b.getAttribute('data-myev'); var ev = V.m.cal.mine.filter(function (e) { return e.id === id; })[0]; if (ev) calSheet(V, ev); });
   var wk = $('#wk');
@@ -757,9 +804,18 @@ function bindItems(V) {
 }
 function shiftWeek(n) {
   ls('seenSwipe', '1');
-  S.calDay = ciso(cadd(cmon(cdate(calState())), n * 7));
+  var R = calRange(), t = todayIso(), td = cdate(t);
+  if (R.sp === 'm') {
+    var sd = cdate(calState()), f = new Date(sd.getFullYear(), sd.getMonth() + n, 1);
+    S.calDay = (td.getFullYear() === f.getFullYear() && td.getMonth() === f.getMonth()) ? t : ciso(f);
+  } else {
+    var st = cadd(R.start, n * 7 * R.weeks), en = cadd(st, 7 * R.weeks);
+    S.calStart = ciso(st);
+    S.calDay = (td >= st && td < en) ? t : ciso(st);
+  }
   render();
 }
+function setSpan(v) { ls('calSpan', v); S.calStart = ''; closeLayer(); S.keepScroll = true; render(); }
 
 /* ---------- 登入 ---------- */
 function lgWrap(top, inner) { $('#app').innerHTML = '<div class="lg"><div class="top">' + top + '</div>' + inner + '</div>'; closeLayer(); }
@@ -831,7 +887,12 @@ function checkNewVersion() {
   if (location.hash) return;
   fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
     var m = t.match(/var APP_VER = '([^']+)'/);
-    if (m && m[1] !== APP_VER && ls('triedVer') !== m[1]) { ls('triedVer', m[1]); location.replace(location.pathname + '?v=' + encodeURIComponent(m[1])); }
+    if (!m || m[1] === APP_VER) return;
+    // 同一個新版最多每5分鐘試一次，避免剛好讀到舊檔就一直卡在舊版
+    var t0 = ls('triedVer') || '', p = t0.split('|');
+    if (p[0] === m[1] && Date.now() - (+p[1] || 0) < 5 * 60 * 1000) return;
+    ls('triedVer', m[1] + '|' + Date.now());
+    location.replace(location.pathname + '?v=' + encodeURIComponent(m[1]) + '&t=' + Date.now());
   }).catch(function () {});
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden) checkNewVersion(); });
